@@ -1,0 +1,261 @@
+﻿@model PropertyCreateModel
+@{
+    // Aynı form hem "İlan Ver" hem "İlanı Düzenle" için kullanılır.
+    var editId = ViewData["EditId"] as int?;
+    var isEdit = editId != null;
+    ViewData["Title"] = isEdit ? "İlanı Düzenle" : "İlan Ver";
+
+    // <select> seçeneklerini üreten küçük yardımcı
+    IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> Opts(IEnumerable<string> values, Func<string, string>? label = null) =>
+        values.Select(v => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(label?.Invoke(v) ?? v, v));
+}
+
+@if (isEdit)
+{
+    <h1 class="lc-page-title">İlanı düzenle</h1>
+    <p class="lc-muted" style="margin:0 0 24px">İlan No: <b>@ViewData["ListingNumber"]</b> · Değişiklikler kaydedildiği anda Keşfet'te görünür.</p>
+}
+else
+{
+    <h1 class="lc-page-title">Evini Locus'ta kirala</h1>
+    <p class="lc-muted" style="margin:0 0 24px">Sahibinden standardında detaylı ilan — ulaşım süresi, fatura tahmini ve İlan No'yu Locus otomatik hesaplar.</p>
+}
+
+<form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@editId" method="post" class="lc-form-grid" enctype="multipart/form-data" novalidate id="lc-listing-form">
+    <div>
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <!-- ============ Temel bilgiler ============ -->
+        <section class="lc-form-section">
+            <h2>📝 Temel Bilgiler</h2>
+            <div class="lc-field">
+                <label asp-for="Title"></label>
+                <input asp-for="Title" class="lc-input" placeholder="Örn. Moda'da ferah 1+1" />
+                <span asp-validation-for="Title"></span>
+            </div>
+
+            <div class="lc-field-row">
+                <div class="lc-field">
+                    <label asp-for="District"></label>
+                    <select asp-for="District" class="lc-input" asp-items="Opts(PropertyOptions.Districts)">
+                        <option value="">İlçe seç</option>
+                    </select>
+                    <span asp-validation-for="District"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="Neighborhood"></label>
+                    <input asp-for="Neighborhood" class="lc-input" placeholder="Örn. Caferağa / Moda" />
+                    <span asp-validation-for="Neighborhood"></span>
+                </div>
+            </div>
+
+            <div class="lc-field">
+                <label asp-for="Address"></label>
+                <input asp-for="Address" class="lc-input" placeholder="Haritadan konum seç, adres otomatik dolsun" />
+                <span asp-validation-for="Address"></span>
+                <span asp-validation-for="Latitude"></span>
+            </div>
+
+            <div class="lc-field">
+                <label asp-for="ContactPhone"></label>
+                <input asp-for="ContactPhone" class="lc-input" type="tel" autocomplete="tel" placeholder="05XX XXX XX XX" />
+                <small class="lc-muted">İlan sayfanda ve profilinde ev arayanlara gösterilir.</small>
+                <span asp-validation-for="ContactPhone"></span>
+            </div>
+
+            <div class="lc-field-row lc-field-row-3">
+                <div class="lc-field">
+                    <label asp-for="RentPrice"></label>
+                    <input asp-for="RentPrice" class="lc-input" type="number" min="0" step="500" placeholder="30000" value="@(Model.RentPrice > 0 ? Model.RentPrice : null)" />
+                    <span asp-validation-for="RentPrice"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="Dues"></label>
+                    <input asp-for="Dues" class="lc-input" type="number" min="0" step="50" placeholder="800" />
+                    <span asp-validation-for="Dues"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="Deposit"></label>
+                    <input asp-for="Deposit" class="lc-input" type="number" min="0" step="500" placeholder="30000" />
+                    <span asp-validation-for="Deposit"></span>
+                </div>
+            </div>
+
+            <div class="lc-field">
+                <label asp-for="Description"></label>
+                <textarea asp-for="Description" class="lc-input" rows="4" placeholder="Binanın, sokağın ve evin öne çıkan özellikleri (AI dedektörü bu metni yapısal verilerle birlikte analiz eder)"></textarea>
+                <span asp-validation-for="Description"></span>
+            </div>
+        </section>
+
+        <!-- ============ Fotoğraflar ============ -->
+        <section class="lc-form-section">
+            <h2>📷 Fotoğraflar <small class="lc-muted" id="lc-photo-count"></small></h2>
+            <p class="lc-muted" style="margin:-4px 0 12px">
+                Her odanın, banyonun ve tuvaletin fotoğrafını ekle; her fotoğrafa hangi oda olduğunu seç ve yıldız düğmesiyle kapak fotoğrafını belirle.
+                En fazla @PropertyOptions.MaxPhotos fotoğraf. Fotoğraflar yüklenmeden önce otomatik küçültülür.
+            </p>
+            <label class="lc-photo-drop" id="lc-photo-drop">
+                <input type="file" id="lc-photo-picker" accept="image/jpeg,image/png,image/webp" multiple hidden />
+                <span>Fotoğraf seç ya da buraya sürükle</span>
+                <small>JPG, PNG, WEBP</small>
+            </label>
+            <div class="lc-photo-summary" id="lc-photo-summary"></div>
+            <div class="lc-photo-grid" id="lc-photo-grid"></div>
+            <span asp-validation-for="NewPhotos"></span>
+            <input type="file" name="NewPhotos" id="lc-photo-files" multiple hidden />
+            <div id="lc-photo-fields" hidden></div>
+        </section>
+
+        <!-- ============ Genel metrikler ============ -->
+        <section class="lc-form-section">
+            <h2>📐 Genel Metrikler</h2>
+            <div class="lc-field-row lc-field-row-3">
+                <div class="lc-field">
+                    <label asp-for="GrossSquareMeters"></label>
+                    <input asp-for="GrossSquareMeters" class="lc-input" type="number" min="10" placeholder="70" value="@(Model.GrossSquareMeters > 0 ? Model.GrossSquareMeters : null)" />
+                    <span asp-validation-for="GrossSquareMeters"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="NetSquareMeters"></label>
+                    <input asp-for="NetSquareMeters" class="lc-input" type="number" min="10" placeholder="55" value="@(Model.NetSquareMeters > 0 ? Model.NetSquareMeters : null)" />
+                    <span asp-validation-for="NetSquareMeters"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="RoomCount"></label>
+                    <select asp-for="RoomCount" class="lc-input" asp-items='Opts(PropertyOptions.RoomCounts, v => v == "1+0" ? "1+0 (Stüdyo)" : v)'></select>
+                    <span asp-validation-for="RoomCount"></span>
+                </div>
+            </div>
+            <div class="lc-field-row lc-field-row-3">
+                <div class="lc-field">
+                    <label asp-for="BuildingAge"></label>
+                    <select asp-for="BuildingAge" class="lc-input" asp-items='Opts(PropertyOptions.BuildingAges, v => v == "0" ? "0 (Yeni)" : v)'></select>
+                    <span asp-validation-for="BuildingAge"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="TotalFloors"></label>
+                    <input asp-for="TotalFloors" class="lc-input" type="number" min="1" max="80" />
+                    <span asp-validation-for="TotalFloors"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="FloorNumber"></label>
+                    <input asp-for="FloorNumber" class="lc-input" type="number" min="0" max="80" title="0 = Giriş / Bahçe katı" />
+                    <span asp-validation-for="FloorNumber"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ Teknik özellikler ============ -->
+        <section class="lc-form-section">
+            <h2>🔧 Teknik Özellikler</h2>
+            <div class="lc-field-row lc-field-row-3">
+                <div class="lc-field">
+                    <label asp-for="HeatingType"></label>
+                    <select asp-for="HeatingType" class="lc-input" asp-items="Opts(PropertyOptions.HeatingTypes)"></select>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="BathroomCount"></label>
+                    <input asp-for="BathroomCount" class="lc-input" type="number" min="1" max="6" />
+                    <span asp-validation-for="BathroomCount"></span>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="ToiletCount"></label>
+                    <input asp-for="ToiletCount" class="lc-input" type="number" min="0" max="6" title="Banyodan ayrı tuvalet sayısı" />
+                    <span asp-validation-for="ToiletCount"></span>
+                </div>
+            </div>
+            <div class="lc-field">
+                <label asp-for="KitchenType"></label>
+                <select asp-for="KitchenType" class="lc-input" asp-items='Opts(PropertyOptions.KitchenTypes, v => v + " Mutfak")'></select>
+            </div>
+            <div class="lc-field-row">
+                <div class="lc-field">
+                    <label asp-for="ParkingType"></label>
+                    <select asp-for="ParkingType" class="lc-input" asp-items="Opts(PropertyOptions.ParkingTypeList)"></select>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="Facade"></label>
+                    <select asp-for="Facade" class="lc-input" asp-items="Opts(PropertyOptions.Facades, PropertyOptions.FacadeTr)"></select>
+                </div>
+            </div>
+            <div class="lc-toggles">
+                <label class="lc-toggle"><input asp-for="HasBalcony" /> <span>Balkon var</span></label>
+                <label class="lc-toggle"><input asp-for="HasElevator" /> <span>Asansör var</span></label>
+            </div>
+        </section>
+
+        <!-- ============ Durum ============ -->
+        <section class="lc-form-section">
+            <h2>📋 Durum & Tapu</h2>
+            <div class="lc-field-row lc-field-row-3">
+                <div class="lc-field">
+                    <label asp-for="UsageStatus"></label>
+                    <select asp-for="UsageStatus" class="lc-input" asp-items="Opts(PropertyOptions.UsageStatuses)"></select>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="DeedStatus"></label>
+                    <select asp-for="DeedStatus" class="lc-input" asp-items="Opts(PropertyOptions.DeedStatuses)"></select>
+                </div>
+                <div class="lc-field">
+                    <label asp-for="EnergyRating"></label>
+                    <select asp-for="EnergyRating" class="lc-input" asp-items="Opts(PropertyOptions.EnergyRatings)">
+                        <option value="">Belirtilmemiş</option>
+                    </select>
+                </div>
+            </div>
+            <div class="lc-toggles">
+                <label class="lc-toggle"><input asp-for="IsFurnished" /> <span>Eşyalı</span></label>
+                <label class="lc-toggle"><input asp-for="HasFiberInternet" /> <span>Fiber altyapı</span></label>
+                <label class="lc-toggle"><input asp-for="IsSubletAllowed" /> <span>Geçici devir / Erasmus izni</span></label>
+                <label class="lc-toggle"><input asp-for="IsInComplex" /> <span>Site içerisinde</span></label>
+            </div>
+            <div class="lc-field" id="lc-complex-field" style="margin-top:12px">
+                <label asp-for="ComplexName"></label>
+                <input asp-for="ComplexName" class="lc-input" placeholder="Örn. Ayazağa Rezidans" />
+                <span asp-validation-for="ComplexName"></span>
+            </div>
+        </section>
+
+        <div class="lc-info" id="lc-auto-info">
+            <b>Otomatik hesaplanır:</b> İlan No yayınlandığında atanır. Semtin sessizlik / sosyal hareketlilik / ulaşım puanı konumdan
+            Locus semt haritasıyla belirlenir<span id="lc-vibe-preview"></span>. Ev arayanların hedeflerine ulaşım süreleri canlı hesaplanır.
+            Tahmini aylık fatura net m²'ye göre atanır: <b id="lc-util-preview">1.500 ₺</b>.
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px">
+            <button type="submit" class="lc-btn lc-btn-primary" style="padding:13px 20px">@(isEdit ? "Değişiklikleri Kaydet" : "İlanı Yayınla")</button>
+            @if (isEdit)
+            {
+                <a class="lc-btn" style="padding:13px 20px" asp-controller="Landlord" asp-action="Profile" asp-route-id="@User.GetUserId()">Vazgeç</a>
+            }
+        </div>
+    </div>
+
+    <div class="lc-sticky">
+        <label class="lc-muted" style="display:block;margin-bottom:8px;font-weight:600;color:var(--lc-ink)">Konum — adres ara, haritaya tıkla veya işaretçiyi sürükle</label>
+        <div class="lc-field" style="margin-bottom:8px">
+            <input type="text" id="lc-addr-search" class="lc-input" placeholder="Sokak, mahalle ya da bina ara (ör. Moda Caddesi)" />
+        </div>
+        <div id="lc-pick-map" class="lc-pick-map"></div>
+        <input asp-for="Latitude" type="hidden" />
+        <input asp-for="Longitude" type="hidden" />
+        <p class="lc-muted" id="lc-coords" style="margin-top:8px"></p>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        window.LOCUS_LISTING = {
+            roomTypes: @Json.Serialize(PropertyOptions.PhotoRoomTypes),
+            districts: @Json.Serialize(PropertyOptions.Districts),
+            maxPhotos: @PropertyOptions.MaxPhotos,
+            existing: @Json.Serialize(Model.ExistingPhotos.Select(ph => new { id = ph.PhotoId, url = ph.Url, room = ph.RoomType, caption = ph.Caption, isCover = ph.IsCover })),
+            deleted: @Json.Serialize(Model.DeletePhotoIds ?? new List<int>()),
+            coverKey: @Json.Serialize(Model.CoverKey)
+        };
+    </script>
+    <script src="~/js/listing-form.js" asp-append-version="true"></script>
+}

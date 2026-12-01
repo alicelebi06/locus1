@@ -1,0 +1,13 @@
+﻿@{
+    ViewData["Title"] = "Erişim yok";
+}
+
+<div class="lc-auth-wrap" style="text-align:center">
+    <div style="font-size:56px">🔒</div>
+    <h1 class="lc-page-title">Bu işlem için yetkin yok</h1>
+    <p class="lc-muted">Yalnızca kendi ilanlarını ve yorumlarını düzenleyebilirsin.</p>
+    <div style="display:flex;gap:8px;justify-content:center">
+        <a class="lc-btn" asp-controller="Property" asp-action="Index">Keşfet'e dön</a>
+        <form asp-controller="Account" asp-action="Logout" method="post"><button class="lc-btn lc-btn-primary">Farklı hesapla giriş yap</button></form>
+    </div>
+</div>

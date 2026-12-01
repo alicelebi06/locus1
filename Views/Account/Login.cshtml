@@ -1,0 +1,45 @@
+﻿@model LoginViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="lc-auth-wrap">
+    <h1 class="lc-page-title">Tekrar hoş geldin</h1>
+    <p class="lc-muted" style="margin:0 0 20px">Hesabın yok mu? <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Kayıt ol</a> · Tek hesapla hem ev ara hem ilan ver.</p>
+
+    <form asp-action="Login" method="post" class="lc-card-panel" novalidate>
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="lc-field">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" class="lc-input" autocomplete="email" autofocus />
+            <span asp-validation-for="Email"></span>
+        </div>
+
+        <div class="lc-field">
+            <label asp-for="Password"></label>
+            <input asp-for="Password" class="lc-input" autocomplete="current-password" />
+            <span asp-validation-for="Password"></span>
+        </div>
+
+        <label class="lc-check"><input asp-for="RememberMe" /> Beni hatırla</label>
+
+        <button type="submit" class="lc-btn lc-btn-primary lc-btn-block">Giriş yap</button>
+    </form>
+
+    @if (Env.IsDevelopment())
+    {
+        <div class="lc-info" style="margin-top:16px">
+            <b>Demo hesaplar</b> (şifre <code>Locus123!</code>):<br />
+            İlanları olan kullanıcı — <code>mehmet.yilmaz@locus.test</code><br />
+            Ev arayan kullanıcı — <code>deniz.ozturk@locus.test</code>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+}

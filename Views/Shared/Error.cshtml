@@ -1,0 +1,19 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="lc-auth-wrap" style="text-align:center">
+    <div style="font-size:56px">@(Model.StatusCode == 404 ? "🧭" : "⚠️")</div>
+    <h1 class="lc-page-title">@Model.Title</h1>
+    <p class="lc-muted">@Model.Message</p>
+    @if (!string.IsNullOrEmpty(Model.Detail))
+    {
+        <p class="lc-muted" style="font-size:12px">Geliştirici ayrıntısı: <code>@Model.Detail</code></p>
+    }
+    @if (Model.ShowRequestId)
+    {
+        <p class="lc-muted" style="font-size:12px">Hata kodu: <code>@Model.RequestId</code></p>
+    }
+    <a class="lc-btn lc-btn-primary" asp-controller="Property" asp-action="Index">Keşfet'e dön</a>
+</div>

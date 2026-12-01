@@ -1,0 +1,109 @@
+﻿@using Locus.Services
+@inject Locus.Services.DbHealth DbHealth
+@{
+    var fullBleed = ViewData["FullBleed"] is true;
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var userId = User.GetUserId();
+    var toast = TempData["Toast"] as string;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Locus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="~/css/locus.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="@(fullBleed ? "lc-fullbleed" : "")">
+    <header class="lc-topbar">
+        <a class="lc-brand" asp-controller="Property" asp-action="Index">
+            <span class="lc-brand-mark">L</span>
+            <span>locus</span>
+        </a>
+        <nav class="lc-nav">
+            <a class="@(controller == "Property" && action == "Index" ? "active" : "")" asp-controller="Property" asp-action="Index">Keşfet</a>
+            <a class="@(controller == "Property" && action == "Create" ? "active" : "")" asp-controller="Property" asp-action="Create">İlan Ver</a>
+            @if (signedIn)
+            {
+                <a class="@(controller == "Landlord" ? "active" : "")" asp-controller="Landlord" asp-action="Profile" asp-route-id="@userId">Profilim</a>
+            }
+        </nav>
+
+        <div class="lc-topbar-right">
+            @if (controller == "Property" && action == "Index")
+            {
+                <button type="button" id="lc-profile-btn" class="lc-profile-pill" data-href="@Url.Action("Index", "Property", new { onboarding = 1 })" title="Karakter & yaşam ritmi analizin">
+                    <span class="lc-avatar">🎓</span>
+                    <span id="lc-profile-label">Karakter Analizi</span>
+                </button>
+            }
+
+            @if (signedIn)
+            {
+                <details class="lc-user-menu">
+                    <summary class="lc-avatar lc-avatar-user" title="@User.Identity!.Name">@(User.Identity!.Name?.FirstOrDefault())</summary>
+                    <div class="lc-user-menu-pop">
+                        <div class="lc-user-menu-head">
+                            <b>@User.Identity!.Name</b>
+                            <small>@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</small>
+                        </div>
+                        <a asp-controller="Landlord" asp-action="Profile" asp-route-id="@userId">Profilim & ilanlarım</a>
+                        <a href="@Url.Action("Profile", "Landlord", new { id = userId })#favoriler">Favorilerim</a>
+                        <a asp-controller="Property" asp-action="Create">Yeni ilan ver</a>
+                        <a asp-controller="Account" asp-action="Quiz">Karakter analizim</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button type="submit">↩ Çıkış yap</button>
+                        </form>
+                    </div>
+                </details>
+            }
+            else
+            {
+                <a class="lc-btn lc-btn-ghost" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Giriş</a>
+                <a class="lc-btn lc-btn-primary lc-hide-sm" asp-controller="Account" asp-action="Register">Kayıt ol</a>
+            }
+        </div>
+    </header>
+
+    @if (DbHealth.Problem is { } dbProblem)
+    {
+        <div class="lc-banner" style="background:#fef2f2;color:#991b1b;border-color:#fecaca">@dbProblem</div>
+    }
+
+    @if (signedIn && !User.IsEmailConfirmed())
+    {
+        <div class="lc-banner">
+            E-posta adresin henüz doğrulanmadı.
+            <form asp-controller="Account" asp-action="ResendVerification" method="post" style="display:inline">
+                <button type="submit" class="lc-link-btn">Doğrulama e-postasını tekrar gönder</button>
+            </form>
+            @if (TempData.Peek("VerificationLink") is string verifyLink && !(controller == "Account" && action == "Quiz"))
+            {
+                TempData.Remove("VerificationLink");
+                <span>· <a href="@verifyLink">Demo: e-postayı beklemeden şimdi doğrula</a></span>
+            }
+        </div>
+    }
+
+    <main role="main" class="@(fullBleed ? "lc-main-full" : "lc-main")">
+        @RenderBody()
+    </main>
+
+    @if (!string.IsNullOrEmpty(toast))
+    {
+        <div class="lc-toast" role="status">@toast</div>
+    }
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>window.LOCUS_GEO_URL = '@Url.Action("Search", "Geo")';</script>
+    <script src="~/js/geo-search.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

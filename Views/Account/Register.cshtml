@@ -1,0 +1,56 @@
+﻿@model RegisterViewModel
+@{
+    ViewData["Title"] = "Kayıt Ol";
+    var returnUrl = ViewData["ReturnUrl"] as string ?? Context.Request.Query["returnUrl"].ToString();
+}
+
+<div class="lc-auth-wrap">
+    <h1 class="lc-page-title">Locus'a katıl</h1>
+    <p class="lc-muted" style="margin:0 0 20px">Zaten hesabın var mı? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Giriş yap</a></p>
+
+    <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" class="lc-card-panel" novalidate>
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="lc-info" style="margin-bottom:16px">
+            <b>Tek hesap, iki yol:</b> Aynı hesapla hem sana uygun evi arayabilir hem de evini fotoğraflı ilanla kiraya verebilirsin.
+        </div>
+
+        <div class="lc-field">
+            <label asp-for="FullName"></label>
+            <input asp-for="FullName" class="lc-input" autocomplete="name" placeholder="Ad Soyad" />
+            <span asp-validation-for="FullName"></span>
+        </div>
+
+        <div class="lc-field">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" class="lc-input" autocomplete="email" placeholder="ornek@mail.com" />
+            <span asp-validation-for="Email"></span>
+        </div>
+
+        <div class="lc-field">
+            <label asp-for="PhoneNumber">Telefon Numarası <span class="lc-req">(isteğe bağlı · ilan verirken istenir)</span></label>
+            <input asp-for="PhoneNumber" class="lc-input" type="tel" autocomplete="tel" placeholder="05XX XXX XX XX" />
+            <span asp-validation-for="PhoneNumber"></span>
+        </div>
+
+        <div class="lc-field-row">
+            <div class="lc-field">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" class="lc-input" autocomplete="new-password" />
+                <span asp-validation-for="Password"></span>
+            </div>
+            <div class="lc-field">
+                <label asp-for="ConfirmPassword"></label>
+                <input asp-for="ConfirmPassword" class="lc-input" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword"></span>
+            </div>
+        </div>
+
+        <button type="submit" class="lc-btn lc-btn-primary lc-btn-block">Hesap oluştur</button>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+}

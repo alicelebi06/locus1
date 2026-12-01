@@ -1,0 +1,31 @@
+﻿@model QuizPageModel
+@{
+    ViewData["Title"] = "Karakter Analizi";
+}
+
+<div class="lc-auth-wrap lc-auth-wide">
+    @if (Model.IsOnboarding)
+    {
+        <ol class="lc-steps" aria-label="Kayıt adımları">
+            <li class="done">Hesap</li>
+            <li class="active">Karakter analizi</li>
+            <li>Eşleşmeler</li>
+        </ol>
+    }
+
+    <h1 class="lc-page-title">Karakter & Yaşam Ritmi Analizi</h1>
+    <p class="lc-muted" style="margin:0 0 20px">4 kısa soru — cevapların ilan kartlarındaki <b>% Uyum Skoru</b>'nu (Vibe Match) belirler. İstediğin zaman değiştirebilirsin.</p>
+
+    @if (Model.VerificationLink != null)
+    {
+        <div class="lc-info lc-info-warn" style="margin-bottom:20px">
+            <b>Demo:</b> Bu sürümde e-posta gönderimi yapılmaz; doğrulama e-postası sunucu loguna yazıldı.
+            <a href="@Model.VerificationLink">E-postamı şimdi doğrula →</a>
+        </div>
+    }
+
+    <form asp-action="Quiz" method="post" class="lc-card-panel">
+        <partial name="_PersonaQuizFields" model="Model.Profile" />
+        <button type="submit" class="lc-btn lc-btn-primary lc-btn-block">Analizi kaydet ve eşleşmeleri göster</button>
+    </form>
+</div>

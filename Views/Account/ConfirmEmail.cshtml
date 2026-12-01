@@ -1,0 +1,14 @@
+@{
+    var ok = ViewData["Confirmed"] is true;
+    ViewData["Title"] = ok ? "E-posta doğrulandı" : "Doğrulama başarısız";
+}
+
+<div class="lc-auth-wrap" style="text-align:center">
+    <div style="font-size:56px">@(ok ? "✅" : "⚠️")</div>
+    <h1 class="lc-page-title">@ViewData["Title"]</h1>
+    <p class="lc-muted">
+        @(ok ? "Hesabın etkinleştirildi. Artık yorum yapabilir ve favorilerini kaydedebilirsin."
+             : "Bağlantı geçersiz veya daha önce kullanılmış. Giriş yapıp yeni bir doğrulama e-postası isteyebilirsin.")
+    </p>
+    <a class="lc-btn lc-btn-primary" asp-controller="Property" asp-action="Index">Keşfetmeye başla</a>
+</div>

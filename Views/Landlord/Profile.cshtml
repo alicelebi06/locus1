@@ -1,0 +1,270 @@
+﻿@model LandlordProfileViewModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@{
+    var l = Model.Landlord;
+    var s = Model.Summary;
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    string Tl(decimal v) => v.ToString("N0", tr) + " ₺";
+    string Stars(double v) => new string('★', (int)Math.Round(v)) + new string('☆', 5 - (int)Math.Round(v));
+    string ShortName(string? n)
+    {
+        var parts = (n ?? "Kiracı").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 1 ? $"{parts[0]} {parts[^1][0]}." : parts.FirstOrDefault() ?? "Kiracı";
+    }
+    var telHref = "tel:" + new string((l.PhoneNumber ?? "").Where(char.IsDigit).ToArray());
+
+    // İlan satırındaki kapak fotoğrafı (yoksa temsili simge)
+    Microsoft.AspNetCore.Html.IHtmlContent Thumb(Property p) => string.IsNullOrEmpty(p.ImageUrl)
+        ? new Microsoft.AspNetCore.Html.HtmlString("<span class=\"lc-listing-thumb lc-listing-thumb-ph\">🏡</span>")
+        : new Microsoft.AspNetCore.Html.HtmlString($"<img class=\"lc-listing-thumb\" src=\"{System.Net.WebUtility.HtmlEncode(p.ImageUrl)}\" alt=\"\" loading=\"lazy\" />");
+
+    // Kendi profilinde ev sahibi ilanlarını yönetebilir: düzenle / yayından kaldır-yayına al / sil (Ajax).
+    // Not: Bu yardımcı metotta TagHelper (asp-*) kullanılmaz; link Url.Action ile üretilir.
+    void ManageActions(Property p)
+    {
+        <div class="lc-listing-actions">
+            <a class="lc-btn lc-btn-sm" href="@Url.Action("Edit", "Property", new { id = p.PropertyId })">Düzenle</a>
+            <button type="button" class="lc-btn lc-btn-sm" data-toggle-active="@p.PropertyId" data-active="@(p.IsActive ? "true" : "false")">
+                @(p.IsActive ? "⏸ Yayından kaldır" : "▶ Tekrar yayına al")
+            </button>
+            <button type="button" class="lc-btn lc-btn-sm lc-btn-danger" data-delete-listing="@p.PropertyId">Sil</button>
+        </div>
+    }
+}
+
+<div class="lc-profile">
+    <!-- ============ Kimlik & iletişim ============ -->
+    <section class="lc-profile-head lc-card-panel">
+        <div class="lc-profile-avatar">@l.Initials</div>
+        <div class="lc-profile-id">
+            <h1>@l.FullName</h1>
+            <p class="lc-muted">@(Model.HasListings ? "İlan sahibi" : "Locus üyesi") · @l.CreatedAt.ToString("MMMM yyyy", tr)'den beri Locus'ta
+                @if (l.EmailConfirmed) { <span class="lc-badge ok">Doğrulanmış e-posta</span> }
+            </p>
+            <div class="lc-contact">
+                @if (!string.IsNullOrEmpty(l.PhoneNumber) && (Model.HasListings || Model.IsOwnProfile))
+                {
+                    <a class="lc-btn lc-btn-primary" href="@telHref">@l.PhoneNumber</a>
+                }
+                <a class="lc-btn" href="mailto:@l.Email">@l.Email</a>
+            </div>
+        </div>
+
+        <div class="lc-profile-score">
+            @if (s.Count > 0)
+            {
+                <div class="lc-score-big">@s.Weighted.ToString("0.0", tr) <span>/ 5.0</span></div>
+                <div class="lc-muted">@s.Count yorum · ağırlıklı ortalama</div>
+            }
+            else if (Model.HasListings)
+            {
+                <div class="lc-score-big lc-muted">Henüz yorum yok</div>
+            }
+        </div>
+    </section>
+
+    <div class="lc-profile-grid">
+        <div style="display:grid;gap:20px;align-content:start">
+            @if (Model.IsOwnProfile)
+            {
+                <!-- ============ Favoriler (yalnızca kendi profilinde) ============ -->
+                <section class="lc-section" id="favoriler">
+                    <h3>♥ Favorilerim <small>@Model.Favorites.Count ilan</small></h3>
+                    @if (Model.Favorites.Count == 0)
+                    {
+                        <p class="lc-muted">Henüz favorin yok. Keşfet'te ilan kartlarındaki ♡ ile ekleyebilirsin.</p>
+                    }
+                    <div class="lc-listing-rows">
+                        @foreach (var p in Model.Favorites)
+                        {
+                            <a class="lc-listing-row" asp-controller="Property" asp-action="Index" asp-route-focus="@p.PropertyId">
+                                @Thumb(p)
+                                <div>
+                                    <b>@p.Title</b>
+                                    <small>@p.District@(p.Neighborhood != null ? ", " + p.Neighborhood : "") · @p.RoomCount · @p.NetSquareMeters m² net</small>
+                                </div>
+                                <span class="lc-listing-price">@Tl(p.RentPrice)</span>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (!Model.HasListings && Model.Reviews.Count == 0)
+            {
+                <section class="lc-section">
+                    <h3>🔑 İlanlar</h3>
+                    <p class="lc-muted">@(Model.IsOwnProfile ? "Henüz ilan vermedin. Evini kiraya vermek istersen aynı hesapla fotoğraflı ilan verebilirsin." : "Bu kullanıcının yayında ilanı yok.")</p>
+                    @if (Model.IsOwnProfile)
+                    {
+                        <a class="lc-btn lc-btn-primary" asp-controller="Property" asp-action="Create">İlan ver</a>
+                    }
+                </section>
+            }
+
+            <!-- ============ Puan dağılımı ============ -->
+            @if (s.Count > 0)
+            {
+                <section class="lc-section">
+                    <h3>📊 Puan Dağılımı <small>Genel %40 · Ev sahibi %30 · Isınma %15 · Temizlik %15</small></h3>
+                    <div class="lc-vibe-bars">
+                        @foreach (var (label, value) in new[] { ("Genel deneyim", s.Overall), ("Ev sahibi iletişimi", s.Landlord), ("Isınma", s.Heating), ("Temizlik", s.Cleanliness) })
+                        {
+                            <div class="lc-vibe-bar lc-vibe-bar-wide"><span>@label</span><div><i style="width:@((value * 20).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></i></div><b>@value.ToString("0.0", tr)</b></div>
+                        }
+                    </div>
+                </section>
+            }
+
+            <!-- ============ Ev sahibi hakkında görüşler ============ -->
+            @{ var landlordOpinions = Model.Reviews.Where(r => !string.IsNullOrWhiteSpace(r.LandlordComment)).ToList(); }
+            @if (Model.HasListings || Model.Reviews.Count > 0)
+            {
+            <section class="lc-section">
+                <h3>🔑 Ev Sahibi Hakkında Kiracı Görüşleri <small>@landlordOpinions.Count görüş</small></h3>
+                @if (landlordOpinions.Count == 0)
+                {
+                    <p class="lc-muted">Kiracılar henüz bu ev sahibi hakkında görüş yazmamış.</p>
+                }
+                <div class="lc-reviews lc-landlord-opinions">
+                    @foreach (var r in landlordOpinions)
+                    {
+                        <article class="lc-review">
+                            <header>
+                                <b>@ShortName(r.ReviewerName)</b>
+                                <span class="lc-stars-ro" title="Ev sahibi puanı @r.LandlordRating / 5">@Stars(r.LandlordRating)</span>
+                                <small>@r.CreatedAt.ToString("MMMM yyyy", tr)</small>
+                            </header>
+                            <p>@r.LandlordComment</p>
+                            @if (r.PropertyTitle != null)
+                            {
+                                <div class="lc-review-prop">@r.PropertyTitle kiracısı</div>
+                            }
+                        </article>
+                    }
+                </div>
+            </section>
+
+            }
+
+            <!-- ============ Yorumlar ============ -->
+            @if (Model.HasListings || Model.Reviews.Count > 0)
+            {
+            <section class="lc-section">
+                <h3>💬 Ev Yorumları <small>@Model.Reviews.Count yorum</small></h3>
+                @if (Model.Reviews.Count == 0)
+                {
+                    <p class="lc-muted">Bu ev sahibi için henüz değerlendirme yapılmamış.</p>
+                }
+                <div class="lc-reviews">
+                    @foreach (var r in Model.Reviews)
+                    {
+                        <article class="lc-review">
+                            <header>
+                                <b>@ShortName(r.ReviewerName)</b>
+                                <span class="lc-stars-ro" title="@r.WeightedScore.ToString("0.0", tr) / 5">@Stars(r.Rating)</span>
+                                <small>@r.CreatedAt.ToString("MMMM yyyy", tr)</small>
+                            </header>
+                            @if (r.PropertyTitle != null)
+                            {
+                                <div class="lc-review-prop">@r.PropertyTitle</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(r.Comment))
+                            {
+                                <p>@r.Comment</p>
+                            }
+                            <footer>Isınma @r.HeatingRating/5 · Ev sahibi @r.LandlordRating/5 · Temizlik @r.CleanlinessRating/5</footer>
+                        </article>
+                    }
+                </div>
+            </section>
+            }
+        </div>
+
+        <div style="display:grid;gap:20px;align-content:start">
+            <!-- ============ İlanlar ============ -->
+            @if (Model.HasListings || Model.IsOwnProfile)
+            {
+            <section class="lc-section">
+                <h3>🏡 Aktif İlanlar <small><span data-count="active">@Model.ActiveListings.Count</span> ilan</small></h3>
+                <p class="lc-muted" data-empty="active" hidden="@(Model.ActiveListings.Count > 0)">Şu an yayında ilan yok.</p>
+                <div class="lc-listing-rows" id="lc-active-listings">
+                    @foreach (var p in Model.ActiveListings)
+                    {
+                        if (Model.IsOwnProfile)
+                        {
+                            <div class="lc-listing-row lc-listing-manage" data-listing="@p.PropertyId" data-price="@Tl(p.RentPrice)">
+                                @Thumb(p)
+                                <a class="lc-listing-main" asp-controller="Property" asp-action="Index" asp-route-focus="@p.PropertyId">
+                                    <b>@p.Title</b>
+                                    <small>@p.District · @p.RoomCount · @p.NetSquareMeters m² net · @p.FloorLabel · @p.HeatingType</small>
+                                    <small class="lc-muted">İlan No: @p.ListingNumber · @p.Address</small>
+                                </a>
+                                <span class="lc-listing-price">@Tl(p.RentPrice)</span>
+                                @{ ManageActions(p); }
+                            </div>
+                        }
+                        else
+                        {
+                            <a class="lc-listing-row" asp-controller="Property" asp-action="Index" asp-route-focus="@p.PropertyId">
+                                @Thumb(p)
+                                <div>
+                                    <b>@p.Title</b>
+                                    <small>@p.District · @p.RoomCount · @p.NetSquareMeters m² net · @p.FloorLabel · @p.HeatingType</small>
+                                    <small class="lc-muted">İlan No: @p.ListingNumber · @p.Address</small>
+                                </div>
+                                <span class="lc-listing-price">@Tl(p.RentPrice)</span>
+                            </a>
+                        }
+                    }
+                </div>
+            </section>
+
+            <section class="lc-section">
+                <h3>🗂️ Geçmiş İlanlar <small><span data-count="past">@Model.PastListings.Count</span> ilan</small></h3>
+                <p class="lc-muted" data-empty="past" hidden="@(Model.PastListings.Count > 0)">Geçmiş ilan bulunmuyor.</p>
+                <div class="lc-listing-rows" id="lc-past-listings">
+                    @foreach (var p in Model.PastListings)
+                    {
+                        <div class="lc-listing-row lc-listing-past @(Model.IsOwnProfile ? "lc-listing-manage" : "")" data-listing="@p.PropertyId" data-price="@Tl(p.RentPrice)">
+                            <div class="lc-listing-main">
+                                <b>@p.Title</b>
+                                <small>@p.RoomCount · @p.NetSquareMeters m² net · @p.CreatedAt.ToString("MMMM yyyy", tr)</small>
+                                @if (Model.IsOwnProfile)
+                                {
+                                    <small class="lc-muted">İlan No: @p.ListingNumber · @p.Address</small>
+                                }
+                            </div>
+                            <span class="lc-badge">Yayında değil</span>
+                            @if (Model.IsOwnProfile)
+                            {
+                                ManageActions(p);
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+
+            }
+            @if (Model.IsOwnProfile)
+            {
+                <a class="lc-btn lc-btn-primary lc-btn-block" asp-controller="Property" asp-action="Create">Yeni ilan ver</a>
+                <a class="lc-btn lc-btn-block" asp-controller="Account" asp-action="Quiz">Karakter analizimi düzenle</a>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (Model.IsOwnProfile)
+    {
+        <script>
+            window.LOCUS_LANDLORD = {
+                setActiveUrl: '@Url.Action("SetActive", "Property")',
+                deleteUrl: '@Url.Action("Delete", "Property")',
+                antiforgery: '@Xsrf.GetAndStoreTokens(Context).RequestToken'
+            };
+        </script>
+        <script src="~/js/landlord.js" asp-append-version="true"></script>
+    }
+}

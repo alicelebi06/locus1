@@ -1,0 +1,438 @@
+﻿@model IReadOnlyList<Campus>
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@{
+    ViewData["Title"] = "Keşfet";
+    var serverProfile = ViewData["ServerProfile"] as UserProfile;
+    var currentUser = ViewData["CurrentUser"] as AppUser;
+    var aiEnabled = ViewData["AiEnabled"] is true;
+}
+
+<div class="lc-app">
+    <!-- ================= HARİTA ================= -->
+    <section class="lc-map-wrap" aria-label="Harita">
+        <div id="lc-map"></div>
+        <div class="lc-map-search">
+            <input type="text" id="lc-map-target" class="lc-input" placeholder="Hedef ara: okul, iş yeri, semt… (ör. Kadıköy iskele)" aria-label="Hedef konumu ara" />
+        </div>
+        <div class="lc-map-legend">
+            <span><i class="lc-dot" style="background:var(--lc-brand)"></i>Hedef</span>
+            <span><i class="lc-dot" style="background:var(--lc-ink)"></i>İlan</span>
+            <span><i class="lc-dot" style="background:transparent;border:2px dashed var(--lc-blue)"></i>Erişim alanı</span>
+        </div>
+    </section>
+
+    <!-- ================= PANEL ================= -->
+    <aside class="lc-panel" id="lc-panel">
+        <div class="lc-sheet-handle" id="lc-sheet-handle" role="button" tabindex="0" aria-label="İlan listesini büyüt / küçült"><span></span></div>
+        <form id="lc-filters" class="lc-filters" onsubmit="return false">
+            <div class="lc-search-row">
+                <div class="lc-search-box">
+                    <span aria-hidden="true">🔎</span>
+                    <input type="search" id="lc-q" placeholder="Ne arıyorsun? ör. Kadıköy 2+1 eşyalı balkonlu 30 bin altı" aria-label="İlan ara" autocomplete="off" />
+                </div>
+                <select id="lc-district" class="lc-select" aria-label="İlçe">
+                    <option value="">Tüm ilçeler</option>
+                    @foreach (var d in PropertyOptions.Districts)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+                <button type="button" class="lc-btn lc-filter-btn" id="lc-filter-open" aria-haspopup="dialog">
+                    Filtreler <span class="lc-filter-count" id="lc-filter-count" hidden></span>
+                </button>
+            </div>
+            <div class="lc-understood" id="lc-understood" aria-live="polite"></div>
+            <div class="lc-filter-row">
+                <div class="lc-range">
+                    <label for="lc-max-price">Maks. kira <b id="lc-max-price-val"></b></label>
+                    <input type="range" id="lc-max-price" min="5000" max="100000" step="2500" value="100000" />
+                </div>
+                <div class="lc-range">
+                    <label for="lc-max-commute">Hedefe en fazla <b id="lc-max-commute-val"></b></label>
+                    <input type="range" id="lc-max-commute" min="10" max="120" step="5" value="120" />
+                </div>
+            </div>
+        </form>
+
+        <div class="lc-results-head">
+            <span><b id="lc-count">0</b> ev · <span id="lc-target-name"></span></span>
+            <span style="display:flex;gap:8px;align-items:center">
+                <select id="lc-sort" class="lc-select" aria-label="Sıralama">
+                    <option value="match">En uyumlu</option>
+                    <option value="price">En düşük toplam maliyet</option>
+                    <option value="rent">En düşük kira</option>
+                    <option value="commute">En kısa yol</option>
+                    <option value="newest">En yeni</option>
+                </select>
+            </span>
+        </div>
+
+        <!-- Öneriler ve ilanlar birlikte kayar (filtreler ve başlık üstte sabit kalır) -->
+        <div class="lc-scroll" id="lc-scroll">
+        <section class="lc-recs" id="lc-recs" hidden aria-label="Sana özel öneriler">
+            <header id="lc-recs-head" title="Göstermek / gizlemek için tıkla">
+                <b>🤖 Sana Özel Öneriler <span class="lc-muted" id="lc-recs-n"></span></b>
+                <span class="lc-recs-actions">
+                    @if (aiEnabled)
+                    {
+                        <button type="button" class="lc-btn lc-btn-sm lc-btn-ai" id="lc-recs-ai">Yapay zekâ ile yorumlat</button>
+                    }
+                    <button type="button" class="lc-link-btn" id="lc-recs-toggle" aria-expanded="false">Göster</button>
+                </span>
+            </header>
+            <p class="lc-muted" id="lc-recs-summary"></p>
+            <div class="lc-recs-list" id="lc-recs-list"></div>
+            <small class="lc-muted" id="lc-recs-src"></small>
+        </section>
+
+        <div id="lc-list" class="lc-list" aria-live="polite">
+            <div class="lc-skeleton"></div><div class="lc-skeleton"></div>
+        </div>
+        </div>
+    </aside>
+</div>
+
+<!-- ================= DETAYLI FİLTRE ================= -->
+@{
+    var rooms = new[] { ("1+0", "Stüdyo (1+0)"), ("1+1", "1+1"), ("2+0", "2+0"), ("2+1", "2+1"), ("3+1", "3+1"), ("4+", "4+1 ve üzeri") };
+    var ages = new[] { ("0", "Sıfır bina"), ("1-5", "1-5 yaş"), ("6-10", "6-10 yaş"), ("11-15", "11-15 yaş"), ("16+", "16 yaş ve üzeri") };
+    var floors = new[] { ("", "Fark etmez"), ("ground", "Giriş / bahçe katı"), ("notground", "Giriş katı hariç"), ("middle", "Ara kat"), ("top", "En üst kat"), ("high", "3. kat ve üzeri") };
+    var facades = new[] { ("North", "Kuzey"), ("East", "Doğu"), ("South", "Güney"), ("West", "Batı") };
+    var vibes = new[] { ("quiet", "Sessiz & sakin"), ("social", "Sosyal & hareketli"), ("balanced", "Dengeli") };
+    var features = new[]
+    {
+        ("Balcony", "Balkon"), ("Elevator", "Asansör"), ("Complex", "Site içerisinde"), ("Fiber", "Fiber internet"),
+        ("SeparateWc", "Ayrı tuvalet (WC)"), ("OpenKitchen", "Açık mutfak"), ("Vacant", "Boş (hemen taşınılabilir)"),
+        ("Sublet", "Geçici devir / Erasmus izni"), ("WithPhotos", "Fotoğraflı ilanlar")
+    };
+}
+<div id="lc-filter-modal" class="lc-modal lc-modal-sm" role="dialog" aria-modal="true" aria-labelledby="lc-filter-title">
+    <div class="lc-modal-backdrop" data-close></div>
+    <div class="lc-modal-dialog">
+        <div class="lc-modal-head">
+            <h2 id="lc-filter-title">Detaylı filtre</h2>
+            <button type="button" class="lc-close" data-close aria-label="Kapat">×</button>
+        </div>
+        <form class="lc-modal-body lc-filter-form" id="lc-filter-form" onsubmit="return false">
+            <fieldset>
+                <legend>Oda sayısı</legend>
+                <div class="lc-check-chips">
+                    @foreach (var (v, t) in rooms)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="rooms" value="@v" /><span>@t</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Fiyat ve büyüklük</legend>
+                <div class="lc-field-row">
+                    <label class="lc-field">Min. kira (₺)<input class="lc-input" type="number" name="minPrice" min="0" step="500" placeholder="Min" /></label>
+                    <label class="lc-field">Maks. kira (₺)<input class="lc-input" type="number" name="maxPrice" min="0" step="500" placeholder="Maks" /></label>
+                </div>
+                <div class="lc-field-row">
+                    <label class="lc-field">Min. net m²<input class="lc-input" type="number" name="minM2" min="0" step="5" placeholder="Min" /></label>
+                    <label class="lc-field">Maks. net m²<input class="lc-input" type="number" name="maxM2" min="0" step="5" placeholder="Maks" /></label>
+                </div>
+                <div class="lc-field-row">
+                    <label class="lc-field">Maks. aidat (₺)<input class="lc-input" type="number" name="maxDues" min="0" step="50" placeholder="Fark etmez" /></label>
+                    <label class="lc-field">Maks. depozito (₺)<input class="lc-input" type="number" name="maxDeposit" min="0" step="500" placeholder="Fark etmez" /></label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Isıtma</legend>
+                <div class="lc-check-chips">
+                    @foreach (var h in PropertyOptions.HeatingTypes)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="heating" value="@h" /><span>@(h == "Yerden Isıtma" ? "Yerden (alttan) ısıtma" : h)</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Bina ve kat</legend>
+                <div class="lc-check-chips">
+                    @foreach (var (v, t) in ages)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="age" value="@v" /><span>@t</span></label>
+                    }
+                </div>
+                <div class="lc-field-row" style="margin-top:10px">
+                    <label class="lc-field">Bulunduğu kat
+                        <select class="lc-input" name="floor">
+                            @foreach (var (v, t) in floors)
+                            {
+                                <option value="@v">@t</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="lc-field">Banyo sayısı
+                        <select class="lc-input" name="minBath">
+                            <option value="">Fark etmez</option>
+                            <option value="1">1+</option>
+                            <option value="2">2+</option>
+                            <option value="3">3+</option>
+                        </select>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Eşya ve otopark</legend>
+                <div class="lc-field-row">
+                    <label class="lc-field">Eşya durumu
+                        <select class="lc-input" name="furnished">
+                            <option value="">Fark etmez</option>
+                            <option value="true">Eşyalı</option>
+                            <option value="false">Eşyasız</option>
+                        </select>
+                    </label>
+                    <label class="lc-field">Otopark
+                        <select class="lc-input" name="parking">
+                            <option value="">Fark etmez</option>
+                            <option value="any">Otoparklı (açık veya kapalı)</option>
+                            <option value="closed">Kapalı otopark</option>
+                            <option value="open">Açık otopark</option>
+                        </select>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Özellikler</legend>
+                <div class="lc-check-chips">
+                    @foreach (var (v, t) in features)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="@(char.ToLowerInvariant(v[0]) + v[1..])" value="true" /><span>@t</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Cephe</legend>
+                <div class="lc-check-chips">
+                    @foreach (var (v, t) in facades)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="facade" value="@v" /><span>@t</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Semt karakteri</legend>
+                <div class="lc-check-chips">
+                    @foreach (var (v, t) in vibes)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="vibe" value="@v" /><span>@t</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Enerji sınıfı</legend>
+                <div class="lc-check-chips">
+                    @foreach (var e in PropertyOptions.EnergyRatings)
+                    {
+                        <label class="lc-check-chip"><input type="checkbox" name="energy" value="@e" /><span>@e</span></label>
+                    }
+                </div>
+            </fieldset>
+
+            <div class="lc-filter-actions">
+                <button type="button" class="lc-btn" id="lc-filter-clear">Temizle</button>
+                <button type="submit" class="lc-btn lc-btn-primary" id="lc-filter-apply">Sonuçları göster</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= ONBOARDING MODAL ================= -->
+<div id="lc-onboarding" class="lc-modal lc-modal-sm" role="dialog" aria-modal="true" aria-labelledby="lc-onb-title">
+    <div class="lc-modal-backdrop" data-close></div>
+    <div class="lc-modal-dialog">
+        <div class="lc-modal-head">
+            <h2 id="lc-onb-title">Karakter & Yaşam Ritmi Analizi</h2>
+            <button type="button" class="lc-close" data-close aria-label="Kapat">×</button>
+        </div>
+        <form class="lc-modal-body" id="lc-onb-form" onsubmit="return false">
+            <p class="lc-muted" style="margin:0 0 16px">4 soruluk karakter & yaşam ritmi analizi — cevapların <b>% Uyum Skoru</b>'nu belirler.
+                @if (currentUser == null)
+                {
+                    <span><a asp-controller="Account" asp-action="Register">Kayıt ol</a>, analizin hesabına kaydedilsin.</span>
+                }
+            </p>
+            <partial name="_PersonaQuizFields" model="serverProfile ?? new UserProfile()" />
+            <button type="submit" id="lc-onb-save" class="lc-btn lc-btn-primary lc-btn-block">Eşleşmeleri göster</button>
+        </form>
+    </div>
+</div>
+
+<!-- ================= İLAN DETAY MODAL ================= -->
+<div id="lc-detail" class="lc-modal" role="dialog" aria-modal="true" aria-labelledby="lc-detail-title">
+    <div class="lc-modal-backdrop" data-close></div>
+    <div class="lc-modal-dialog">
+        <div class="lc-modal-head">
+            <h2 id="lc-detail-title"></h2>
+            <div class="lc-modal-head-actions">
+                <span class="lc-own-tag" id="lc-d-own" hidden>Senin ilanın</span>
+                <a class="lc-btn lc-btn-sm lc-btn-primary" id="lc-d-edit" hidden>İlanı düzenle</a>
+                <button type="button" class="lc-close" data-close aria-label="Kapat">×</button>
+            </div>
+        </div>
+        <div class="lc-modal-body">
+            <div class="lc-detail-grid">
+                <div style="display:grid;gap:16px;align-content:start">
+                    <div class="lc-section lc-gallery-section" id="lc-d-gallery-wrap">
+                        <div class="lc-gallery" id="lc-d-gallery"></div>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>Genel Bakış <small id="lc-d-listing-no"></small></h3>
+                        <div class="lc-vibe-chip" id="lc-d-vibe-area"></div>
+                        <a id="lc-d-landlord" class="lc-landlord-chip" href="#"></a>
+                        <div class="lc-stats" id="lc-d-stats"></div>
+                        <div class="lc-badges" id="lc-d-badges"></div>
+                        <p class="lc-muted" id="lc-d-desc" style="margin:12px 0 0"></p>
+                        <div class="lc-match-why" id="lc-d-why"></div>
+                        <div class="lc-vibe-bars" id="lc-d-vibe"></div>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>📋 İlan Bilgileri <small>Sahibinden standardı</small></h3>
+                        <dl class="lc-spec" id="lc-d-spec"></dl>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>🧭 Ulaşım Matrisi <small id="lc-d-route-src">tahmini</small></h3>
+                        <div class="lc-stats" id="lc-d-commute"></div>
+                        <div class="lc-muted" id="lc-d-parking" style="margin-top:8px"></div>
+                        <div id="lc-d-map" class="lc-mini-map"></div>
+                        <a id="lc-d-gmaps" class="lc-btn" style="margin-top:10px" target="_blank" rel="noopener">Google Maps'te rotayı aç</a>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>🚌 Toplu Taşıma Alternatifleri <small id="lc-d-transit-src"></small></h3>
+                        <div class="lc-transit-when" id="lc-d-transit-when">
+                            <button type="button" class="lc-chip active" data-when="now">Şimdi</button>
+                            <button type="button" class="lc-chip" data-when="morning">Hafta içi 08:00</button>
+                        </div>
+                        <div id="lc-d-transit" class="lc-transit-list"></div>
+                        <p class="lc-transit-attr">
+                            Tarifeler: <a href="https://data.ibb.gov.tr" target="_blank" rel="noopener">İBB Açık Veri Portalı</a> (İETT, Metro İstanbul, Şehir Hatları …)
+                            ve <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>
+                            · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+                            Ücret, her biniş için İstanbulkart tam bilet üzerinden tahminidir.
+                            <br /><span id="lc-transit-local"></span>
+                        </p>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>🤖 AI Risk & Fırsat Dedektörü <small id="lc-d-ai-src"></small></h3>
+                        <div id="lc-d-ai" class="lc-muted">Analiz için butona bas.</div>
+                        <button type="button" id="lc-d-ai-btn" class="lc-btn lc-btn-ai" style="margin-top:10px">AI Analiz</button>
+                    </div>
+                </div>
+
+                <div style="display:grid;gap:16px;align-content:start">
+                    <div class="lc-section">
+                        <h3>💸 Gerçek Yaşam Maliyeti <small>aylık</small></h3>
+                        <div class="lc-cost-wrap">
+                            <div class="lc-cost-canvas">
+                                <canvas id="lc-cost-chart"></canvas>
+                                <div class="lc-cost-total"><div><b id="lc-cost-total"></b><span>toplam / ay</span></div></div>
+                            </div>
+                            <div class="lc-cost-list" id="lc-cost-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>⭐ Önceki Kiracı Yorumları <small id="lc-d-review-sum"></small></h3>
+                        <div id="lc-d-reviews" class="lc-reviews"><div class="lc-muted">Yükleniyor…</div></div>
+                        <form id="lc-review-form" class="lc-review-form" hidden>
+                            <b>Bu evde oturdun mu? Deneyimini paylaş</b>
+                            <div class="lc-star-grid">
+                                <label>Genel <span class="lc-stars" data-name="Rating"></span></label>
+                                <label>Isınma <span class="lc-stars" data-name="HeatingRating"></span></label>
+                                <label>Ev sahibi <span class="lc-stars" data-name="LandlordRating"></span></label>
+                                <label>Temizlik <span class="lc-stars" data-name="CleanlinessRating"></span></label>
+                            </div>
+                            <textarea name="Comment" class="lc-input" rows="3" maxlength="1000" placeholder="Ev hakkında: ısınma, gürültü, temizlik, komşuluk… (istediğin kadar yaz ya da boş bırak)"></textarea>
+                            <label class="lc-field-label" for="lc-review-landlord">Ev sahibi hakkında görüşün <small class="lc-muted">(isteğe bağlı · ev sahibinin profilinde görünür)</small></label>
+                            <textarea id="lc-review-landlord" name="LandlordComment" class="lc-input" rows="2" maxlength="1000" placeholder="İletişim, tamir taleplerine dönüş, depozito iadesi, kira artışı…"></textarea>
+                            <div style="display:flex;gap:8px;align-items:center">
+                                <button type="submit" class="lc-btn lc-btn-primary">Yorumu gönder</button>
+                                <span class="lc-muted" id="lc-review-msg"></span>
+                            </div>
+                        </form>
+                        <p class="lc-muted" id="lc-review-login" hidden style="margin:10px 0 0">
+                            Yorum yapmak için <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/">giriş yap</a>.
+                        </p>
+                    </div>
+
+                    <div class="lc-section">
+                        <h3>☀️ Gün Işığı & Cephe Simülatörü <small id="lc-d-facade"></small></h3>
+                        <div class="lc-sun-top">
+                            <div class="lc-transit-when" id="lc-sun-season" role="group" aria-label="Mevsim">
+                                <button type="button" class="lc-chip active" data-season="today">Bugün</button>
+                                <button type="button" class="lc-chip" data-season="winter">Kış</button>
+                                <button type="button" class="lc-chip" data-season="spring">Bahar</button>
+                                <button type="button" class="lc-chip" data-season="summer">Yaz</button>
+                            </div>
+                            <button type="button" class="lc-btn lc-btn-sm" id="lc-sun-play" aria-pressed="false">▶ Günü oynat</button>
+                        </div>
+                        <canvas id="lc-sun-canvas" class="lc-sun-canvas" width="640" height="480"></canvas>
+                        <div class="lc-sun-timeline" id="lc-sun-timeline" aria-hidden="true"><i id="lc-sun-now"></i></div>
+                        <div class="lc-sun-timeline-labels"><span>05</span><span>09</span><span>13</span><span>17</span><span>21</span></div>
+                        <div class="lc-sun-controls">
+                            <div class="lc-range">
+                                <label for="lc-sun-time">Saat <b id="lc-sun-time-val">12:00</b></label>
+                                <input type="range" id="lc-sun-time" min="5" max="21" step="0.0833" value="12" />
+                            </div>
+                            <div class="lc-range">
+                                <label for="lc-sun-obst">Karşı bina yüksekliği <b id="lc-sun-obst-val"></b></label>
+                                <input type="range" id="lc-sun-obst" min="0" max="20" step="1" value="5" />
+                            </div>
+                            <div class="lc-sun-info" id="lc-sun-info"></div>
+                        </div>
+                        <div class="lc-sun-seasons" id="lc-sun-seasons"></div>
+                        <div class="lc-sun-needs" id="lc-sun-needs"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        window.LOCUS = {
+            campuses: @Json.Serialize(Model),
+            searchUrl: '@Url.Action("FilterProperties", "Property")',
+            aiUrl: '@Url.Action("GetAiAnalysis", "Property")',
+            recommendUrl: '@Url.Action("Recommend", "Property")',
+            editUrl: '@Url.Action("Edit", "Property")',
+            aiEnabled: @(aiEnabled ? "true" : "false"),
+            transitUrl: '@Url.Action("GetTransitRoutes", "Property")',
+            reviewsUrl: '@Url.Action("GetReviews", "Property")',
+            addReviewUrl: '@Url.Action("AddReview", "Property")',
+            deleteReviewUrl: '@Url.Action("DeleteReview", "Property")',
+            favoriteUrl: '@Url.Action("ToggleFavorite", "Property")',
+            saveQuizUrl: '@Url.Action("SaveQuiz", "Account")',
+            loginUrl: '@Url.Action("Login", "Account")',
+            landlordUrl: '@Url.Content("~/profil/")',
+            antiforgery: '@Xsrf.GetAndStoreTokens(Context).RequestToken',
+            user: @Json.Serialize(currentUser == null ? null : new { id = currentUser.UserId, name = currentUser.FullName }),
+            serverProfile: @Json.Serialize(serverProfile == null ? null : new
+            {
+                target = serverProfile.TargetKey, mode = serverProfile.TransportMode, lifestyle = serverProfile.Lifestyle,
+                schedule = serverProfile.Schedule, light = serverProfile.LightSensitivity,
+                targetName = serverProfile.TargetName, targetLat = serverProfile.TargetLat, targetLng = serverProfile.TargetLng
+            }),
+            focusId: @(int.TryParse(Context.Request.Query["focus"], out var f) ? f : 0),
+            forceOnboarding: @(Context.Request.Query["onboarding"] == "1" ? "true" : "false")
+        };
+    </script>
+    <script src="~/js/locus.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,92 @@
+﻿@model UserProfile
+@*
+    Karakter & Yaşam Ritmi Analizi (4 soru) + hedef konum.
+    Hem /Account/Quiz sayfasında (form post) hem Keşfet'teki modalda (Ajax) kullanılır.
+    Alan adları UserProfile özellikleriyle birebir aynıdır (model binding).
+*@
+@{
+    var questions = new[]
+    {
+        (Name: nameof(UserProfile.Lifestyle), No: 1, Title: "🏠 Ev ortamı", Value: Model.Lifestyle, Options: new[]
+        {
+            (Lifestyles.Quiet, "📚", "Sessiz Kütüphane", "Huzur, odak, düşük gürültü"),
+            (Lifestyles.Social, "☕", "Sosyal & Hareketli", "Kafeler, etkinlikler, canlı sokaklar"),
+            (Lifestyles.Shelter, "🛏️", "Sadece Barınma", "Uygun fiyat ve pratiklik yeter")
+        }),
+        (Name: nameof(UserProfile.Schedule), No: 2, Title: "⏰ Uyku & çalışma saatleri", Value: Model.Schedule, Options: new[]
+        {
+            (Schedules.NightOwl, "🦉", "Gece Kuşu", "Gece çalışır, geç uyurum"),
+            (Schedules.EarlyBird, "🐓", "Erkenci", "Güne erken, sabah ışığıyla başlarım")
+        }),
+        (Name: nameof(UserProfile.TransportMode), No: 3, Title: "🚌 Ulaşım tercihi", Value: Model.TransportMode, Options: new[]
+        {
+            (TransportModes.Transit, "🚇", "Toplu Taşıma", "Metro, otobüs, vapur"),
+            (TransportModes.Walk, "🚶", "Yürüme", "Hedefe yürüyerek"),
+            (TransportModes.Car, "🚗", "Şahsi Araç", "Otomobil · otopark önemli")
+        }),
+        (Name: nameof(UserProfile.LightSensitivity), No: 4, Title: "☀️ Işık & yalıtım hassasiyeti", Value: Model.LightSensitivity, Options: new[]
+        {
+            (LightLevels.High, "🌞", "Yüksek", "Güneş alan, iyi yalıtımlı ev şart"),
+            (LightLevels.Medium, "🌤️", "Orta", "Makul ışık yeterli")
+        })
+    };
+}
+
+@{
+    var isCustom = Model.TargetKey == Campus.CustomKey && Model.TargetLat != null;
+}
+<div class="lc-onb-step" id="lc-target-step">
+    <label for="lc-quiz-target">📍 Hedef konumun (okul, kampüs, iş yeri…)</label>
+    <select id="lc-quiz-target" name="@nameof(UserProfile.TargetKey)" class="lc-select-lg">
+        @foreach (var c in Campus.All)
+        {
+            <option value="@c.Key" selected="@(!isCustom && c.Key == Model.TargetKey)">@c.Name</option>
+        }
+        <option value="@Campus.CustomKey" selected="@isCustom">🔎 Başka bir yer ara…</option>
+    </select>
+    <div class="lc-target-search" id="lc-target-search" hidden="@(!isCustom)">
+        <input type="text" id="lc-target-query" class="lc-input" placeholder="Okul, iş yeri, semt ya da adres yaz (ör. Marmara Üniversitesi Göztepe)"
+               value="@(isCustom ? Model.TargetName : "")" />
+        <small class="lc-muted" id="lc-target-picked">@(isCustom ? $"Seçilen: {Model.TargetName}" : "Yazmaya başla, listeden seç.")</small>
+    </div>
+    <input type="hidden" name="@nameof(UserProfile.TargetName)" id="lc-target-name-field" value="@(isCustom ? Model.TargetName : "")" />
+    <input type="hidden" name="@nameof(UserProfile.TargetLat)" id="lc-target-lat-field" value="@(isCustom ? Model.TargetLat?.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" />
+    <input type="hidden" name="@nameof(UserProfile.TargetLng)" id="lc-target-lng-field" value="@(isCustom ? Model.TargetLng?.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" />
+</div>
+<script>
+    (function () {
+        const sel = document.getElementById('lc-quiz-target'), box = document.getElementById('lc-target-search');
+        const q = document.getElementById('lc-target-query'), picked = document.getElementById('lc-target-picked');
+        const fName = document.getElementById('lc-target-name-field'), fLat = document.getElementById('lc-target-lat-field'), fLng = document.getElementById('lc-target-lng-field');
+        const sync = () => {
+            const custom = sel.value === '@Campus.CustomKey';
+            box.hidden = !custom;
+            if (!custom) { fName.value = ''; fLat.value = ''; fLng.value = ''; }
+        };
+        sel.addEventListener('change', () => { sync(); if (sel.value === '@Campus.CustomKey') q.focus(); });
+        const wire = () => window.LocusGeo && LocusGeo.attach(q, {
+            onSelect(p) {
+                fName.value = p.name; fLat.value = p.lat; fLng.value = p.lng;
+                picked.textContent = 'Seçilen: ' + p.name + (p.detail ? ' · ' + p.detail : '');
+            }
+        });
+        if (window.LocusGeo) wire(); else document.addEventListener('DOMContentLoaded', wire);
+        sync();
+    })();
+</script>
+
+@foreach (var q in questions)
+{
+    <fieldset class="lc-onb-step lc-quiz-q">
+        <legend><span class="lc-quiz-no">@q.No/4</span> @q.Title</legend>
+        <div class="lc-options">
+            @foreach (var (value, emoji, label, hint) in q.Options)
+            {
+                <label class="lc-option">
+                    <input type="radio" name="@q.Name" value="@value" checked="@(q.Value == value)" required />
+                    <span class="lc-emoji">@emoji</span><b>@label</b><small>@hint</small>
+                </label>
+            }
+        </div>
+    </fieldset>
+}
