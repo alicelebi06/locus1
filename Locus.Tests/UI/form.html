@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+<form id="lc-listing-form" onsubmit="window.__submitted = true; event.preventDefault()">
+<select id="District"><option value="">İlçe seç</option><option>Kadıköy</option><option>Üsküdar</option></select>
+<input id="Neighborhood"><input id="Address"><input id="NetSquareMeters" value="60"><b id="lc-util-preview"></b>
+<input type="checkbox" id="IsInComplex"><div id="lc-complex-field"></div>
+<span id="lc-photo-count"></span><label class="lc-photo-drop" id="lc-photo-drop"><input type="file" id="lc-photo-picker" multiple hidden></label>
+<div id="lc-photo-summary"></div><div id="lc-photo-grid"></div>
+<input type="file" name="NewPhotos" id="lc-photo-files" multiple hidden><div id="lc-photo-fields" hidden></div>
+<input type="text" id="lc-addr-search"><div id="lc-pick-map"></div><input id="Latitude" value="40.98"><input id="Longitude" value="29.02"><p id="lc-coords"></p>
+<button type="submit" id="go">Kaydet</button></form>
+<script src="stubs.js"></script><script src="geo-search.js"></script>
+<script>window.LOCUS_LISTING = { roomTypes: ["Salon","Yatak Odası","Mutfak","Banyo","Tuvalet (WC)","Diğer"], districts: ["Kadıköy","Üsküdar"], maxPhotos: 20,
+  existing: [{ id: 7, url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=", room: "Mutfak", caption: "Eski", isCover: true }], deleted: [], coverKey: null };</script>
+<script src="listing-form.js"></script></body></html>

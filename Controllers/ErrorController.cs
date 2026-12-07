@@ -58,6 +58,7 @@ namespace Locus.Controllers
             404 => Result(code, "Sayfa bulunamadı", "Aradığın sayfa ya da ilan bulunamadı; kaldırılmış olabilir."),
             401 => Result(code, "Giriş gerekli", "Bu işlem için giriş yapmalısın."),
             403 => Result(code, "Yetkin yok", "Bu işlem için yetkin yok."),
+            429 => Result(code, "Çok fazla deneme", "Kısa sürede çok fazla deneme yapıldı. Güvenliğin için birkaç dakika bekleyip tekrar dene."),
             400 => Result(code, "Geçersiz istek", "Gönderilen bilgiler geçersiz."),
             _ => Result(code, "Bir şeyler ters gitti", "İstek tamamlanamadı.")
         };

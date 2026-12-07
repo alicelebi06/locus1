@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Locus.Services.Gtfs;
 using Microsoft.Extensions.FileProviders;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +32,25 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Events.OnRedirectToAccessDenied = ctx => AjaxAware(ctx, StatusCodes.Status403Forbidden);
     });
 builder.Services.AddAuthorization();
+
+// Kaba kuvvet (brute force) koruması: giriş ve kayıt denemeleri IP başına sınırlandırılır.
+// Varsayılan: 5 dakikada 10 deneme (appsettings → Security:AuthPermitLimit / Security:AuthWindowMinutes).
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(RateLimitPolicies.Auth, ctx =>
+    {
+        var cfg = ctx.RequestServices.GetRequiredService<IConfiguration>();
+        return RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, cfg.GetValue("Security:AuthPermitLimit", 10)),
+                Window = TimeSpan.FromMinutes(Math.Max(1, cfg.GetValue("Security:AuthWindowMinutes", 5))),
+                QueueLimit = 0
+            });
+    });
+});
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 
 // Veri erişimi: SQL Server (ADO.NET)
@@ -89,6 +110,17 @@ builder.Services.AddSingleton<IEmailService, LogEmailService>();
 
 var app = builder.Build();
 
+// Güvenlik başlıkları: MIME koklama, tıklama korsanlığı (clickjacking) ve gereksiz tarayıcı izinlerine karşı.
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)";
+    await next();
+});
+
 // Hatalar: beklenmeyen istisnalar ve 404/403 gibi durum kodları ErrorController'a yönlenir.
 // Ajax isteklerine JSON, sayfa isteklerine kullanıcı dostu hata sayfası döner.
 app.UseExceptionHandler("/Error");
@@ -117,6 +149,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseRouting();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -144,4 +177,13 @@ static Task AjaxAware(Microsoft.AspNetCore.Authentication.RedirectContext<Cookie
     if (isAjax) ctx.Response.StatusCode = statusCode;
     else ctx.Response.Redirect(ctx.RedirectUri);
     return Task.CompletedTask;
+}
+
+/// <summary>Entegrasyon testleri (WebApplicationFactory&lt;Program&gt;) için görünür kılınır.</summary>
+public partial class Program { }
+
+/// <summary>Hız sınırlama politika adları.</summary>
+static class RateLimitPolicies
+{
+    public const string Auth = "auth";
 }

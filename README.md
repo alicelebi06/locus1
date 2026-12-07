@@ -1,6 +1,6 @@
-# Locus — Student Housing Discovery (Project #3)
+# Locus — Student Housing Discovery (Project #4)
 
-**Course assignment:** Project #3 — Functional Web Application
+**Course assignment:** Project #4 — Finalization, Testing and Documentation
 **Group number:** [ENTER GROUP NUMBER]
 **Group members:**
 
@@ -56,6 +56,7 @@ Register once (`/kayit`) and log in from a single login screen (`/giris`). The s
 - **Server side:** DataAnnotations and `IValidatableObject` (net m² ≤ gross m², floor ≤ total floors, district must be an Istanbul district, valid contact phone, max 20 photos, complex name when in a complex, select-list values only). Photo uploads are checked by extension, content type, size and **file signature**.
 - **Database constraints:** `CHECK`, `UNIQUE`, `FOREIGN KEY`, one review per user per listing, at most one cover photo per listing (filtered unique index).
 - **Authorization:** ownership checks — a user can only edit/delete their own listings and reviews and cannot review their own listing. Anti-forgery tokens on all POST requests.
+- **Security hardening (Project #4):** passwords are hashed (ASP.NET Core `PasswordHasher`, PBKDF2); user input always reaches SQL Server as command parameters (never concatenated into SQL); Razor and `System.Text.Json` encode all output (XSS); login and register are **rate limited** (10 attempts / 5 min per IP → HTTP 429, configurable under `Security`); every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`; login only redirects to local URLs (no open redirect); the same message is shown for a wrong password and an unknown e-mail; HTTPS + HSTS outside Development.
 - **Errors:** `ErrorController` returns JSON to Ajax requests and a friendly page to normal requests. External services (Photon, Transitous, Gemini, İBB) failing never breaks a page: the UI shows a message and falls back (e.g. rule-based recommendations, estimated commute).
 
 ---
@@ -124,6 +125,25 @@ dotnet run --launch-profile http
 ```
 Open **http://localhost:5018**. On the first run the transit data is downloaded and loaded in the background (watch the log: `GTFS ağı yüklendi: … durak, … hat`); the site works meanwhile. Uploaded photos are stored in `App_Data/uploads/` (excluded from git).
 
+### Step 4 — Run the tests
+The solution contains an xUnit test project (`Locus.Tests/`) with **unit tests** (no database needed) and **integration tests** (the real app in memory via `WebApplicationFactory`, using the `LocusDb` database from Step 1; nothing is written permanently).
+```powershell
+cd Locus
+.\run-tests.ps1          # unit + integration (SQL Server must be running)
+.\run-tests.ps1 -Unit    # unit tests only
+```
+On Linux/macOS: `./run-tests.sh` (or `./run-tests.sh --unit`). Without the script: `dotnet test Locus.Tests/Locus.Tests.csproj`.
+Results are written to `TestResults/test-results.trx` and a readable `TestResults/summary.md`. To use a different database for the integration tests set the environment variable `LOCUS_TEST_CONNECTION` to its connection string.
+
+**UI tests (optional):** `Locus.Tests/UI` contains Playwright scripts that drive the Explore page and the listing form in headless Chrome against a mocked API (search, filters, recommendations, detail, daylight simulator, transit, reviews, photo manager, scrolling, client-side XSS). Requires Python 3 and Node.js:
+```bash
+cd Locus.Tests/UI
+python prepare.py
+npm install playwright && npx playwright install chromium
+node run-ui-tests.js      # writes ui-results.txt
+```
+The full test plan and the test report are in the project's test documentation.
+
 ---
 
 ## 5. Sample accounts
@@ -160,6 +180,7 @@ Sample listings have no photos (cards show a placeholder); create or edit a list
 | `wwwroot/js/geo-search.js` | Reusable place search autocomplete |
 | `wwwroot/js/landlord.js` | Listing management on the profile |
 | `LocusDb.sql` | Database schema and sample data |
+| `Locus.Tests/` | xUnit unit + integration tests, Playwright UI tests (`UI/`), `run-tests.ps1` / `run-tests.sh` |
 
 ---
 

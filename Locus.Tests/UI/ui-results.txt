@@ -1,0 +1,57 @@
+Locus UI testleri — 2026-12-07T11:34:23.042Z
+
+=== test.js: GEÇTİ
+✓ liste ve kartlar
+✓ anlaşılan çipler
+✓ öneri kutusu
+✓ serbest arama parametreleri
+✓ çip kaldırma
+✓ yapay zekâ önerisi
+✓ harita hedef arama
+✓ detay + galeri
+   güney cephe 2. kat, karşı bina 15 kat, kış: Pencereye direkt güneşKış (21 Ara)0.0 sa direkt güneş yokBahar (20 Mar)0.0 sa direkt güneş yokYaz (21 Haz)7.2 sa 09:30–16:40
+✓ güneş simülatörü
+✓ toplu taşıma
+✓ yorum: boş yorum + ev sahibi görüşü
+✓ detayı kapat, analiz modalı
+Hata yok
+
+=== test2.js: GEÇTİ
+kendi kartında düzenle: /Property/Edit/2 | başkasının kartında: false
+detayda düzenle görünür: /Property/Edit/2 | etiket: true
+günü oynat: 14:34 → 16:48 → 19:05 | düğme: Durdur
+durdurunca sabit: true
+başkasının ilanında düzenle gizli: true
+anlaşılan: Anlaşılan: İlçe: Kadıköy ✕2+1Eşyalı"metroya" ✕
+ihtiyaç etiketi: Uygun değil
+Hata yok
+
+=== test3.js: GEÇTİ
+öneriler kapalı başlıyor: true | liste görünür mü: false | başlık: 🤖 Sana Özel Öneriler (2) Yapay zekâ ile yorumlat Göster
+başlığa basınca açık: true | düğme: Gizle
+"Gizle" ile kapandı: true
+istek: rooms=2+1 & rooms=3+1 & maxPrice=40000 & minM2=70 & heating=Yerden+Isıtma & floor=notground & furnished=true & balcony=true & facade=South
+maxPrice sayısı (tek olmalı): 1 | rozet: 8 | modal kapandı: true
+temizleyince filtre yok: true | rozet gizli: true
+Hata yok
+
+=== scrolltest.js: GEÇTİ
+masaüstü: içerik 7998px / görünür 632px, tekerlekle kaydırma → scrollTop 1500, son ilana inilebiliyor: true
+mobil: içerik 8889px / görünür 357px, tekerlekle kaydırma → scrollTop 1500, son ilana inilebiliyor: true
+
+=== formtest.js: GEÇTİ
+karo sayısı (1 mevcut + 3 yeni): 4
+özet: Diğer · 1Banyo · 1Tuvalet (WC) · 1
+gizli alanlar: DeletePhotoIds=7 | NewPhotoRooms=Diğer | NewPhotoCaptions= | NewPhotoRooms=Banyo | NewPhotoCaptions= | NewPhotoRooms=Tuvalet (WC) | NewPhotoCaptions=Ayrı WC | CoverKey=n:2
+gönderilecek dosyalar: a.jpg image/jpeg 12KB | b.jpg image/jpeg 4KB | c.jpg image/jpeg 4KB
+ilk dosya boyutu (2400x1800 → ≤1600): 1600x1200
+Hata yok
+
+=== xss.js: GEÇTİ
+✓ ilan listesi, kartlar, anlaşılan çipler: çalışan kod=yok, DOM'a eklenen <img src=x>=0
+  kart başlığı düz metin olarak görünüyor: true
+✓ ilan detayı (başlık, açıklama, mahalle, ev sahibi): çalışan kod=yok, DOM'a eklenen <img src=x>=0
+✓ yorumlar ve ev sahibi görüşü: çalışan kod=yok, DOM'a eklenen <img src=x>=0
+Hata yok
+
+Sonuç: 6/6 betik başarılı

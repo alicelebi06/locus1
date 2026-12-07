@@ -14,9 +14,19 @@
     <Compile Remove="App_Data\**" />
   </ItemGroup>
 
+  <!-- Test projesi bu klasörün içinde durur; ana proje onu derlemez / yayınlamaz -->
+  <ItemGroup>
+    <Compile Remove="Locus.Tests\**" />
+    <Content Remove="Locus.Tests\**" />
+    <None Remove="Locus.Tests\**" />
+    <EmbeddedResource Remove="Locus.Tests\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- SqlClient üzerinden gelen 9.0.x sürümünde güvenlik açığı var (CVE-2026-70162, CVE-2026-84008); yamalı sürüm zorlanır -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
 </Project>

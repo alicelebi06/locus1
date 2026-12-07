@@ -1,0 +1,32 @@
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(require('url').pathToFileURL(require('path').join(__dirname, 'index.html')).href); await page.waitForTimeout(600);
+  const collapsed = await page.$eval('#lc-recs', e => e.classList.contains('collapsed'));
+  const listVisible = await page.$eval('#lc-recs-list', e => getComputedStyle(e).display !== 'none');
+  console.log('öneriler kapalı başlıyor:', collapsed, '| liste görünür mü:', listVisible, '| başlık:', (await page.textContent('#lc-recs-head')).replace(/\s+/g, ' ').trim());
+  await page.click('#lc-recs-head b');
+  console.log('başlığa basınca açık:', !(await page.$eval('#lc-recs', e => e.classList.contains('collapsed'))), '| düğme:', await page.textContent('#lc-recs-toggle'));
+  await page.click('#lc-recs-toggle');
+  console.log('"Gizle" ile kapandı:', await page.$eval('#lc-recs', e => e.classList.contains('collapsed')));
+  // Filtre paneli
+  await page.click('#lc-filter-open'); await page.waitForTimeout(200);
+  await page.click('#lc-filter-modal span:text-is("2+1")'); await page.click('#lc-filter-modal span:text-is("3+1")');
+  await page.click('#lc-filter-modal span:text-is("Yerden Isıtma")');
+  await page.fill('input[name=minM2]', '70'); await page.fill('input[name=maxPrice]', '40000');
+  await page.selectOption('select[name=floor]', 'notground'); await page.selectOption('select[name=furnished]', 'true');
+  await page.click('#lc-filter-modal span:text-is("Balkon")'); await page.click('#lc-filter-modal span:text-is("Güney")');
+  await page.click('#lc-filter-apply'); await page.waitForTimeout(400);
+  const url = decodeURIComponent((await page.evaluate(() => window.__calls.filter(c => c.includes('FilterProperties')).pop())));
+  console.log('istek:', url.split('?')[1].split('&').filter(x => !/^(target|mode|lifestyle|schedule|light|sort)=/.test(x)).join(' & '));
+  console.log('maxPrice sayısı (tek olmalı):', (url.match(/maxPrice=/g) || []).length, '| rozet:', await page.textContent('#lc-filter-count'), '| modal kapandı:', !(await page.$eval('#lc-filter-modal', e => e.classList.contains('open'))));
+  await page.click('#lc-filter-open'); await page.click('#lc-filter-clear'); await page.waitForTimeout(300);
+  const url2 = decodeURIComponent((await page.evaluate(() => window.__calls.filter(c => c.includes('FilterProperties')).pop())));
+  console.log('temizleyince filtre yok:', !/rooms=|heating=|minM2=/.test(url2), '| rozet gizli:', await page.$eval('#lc-filter-count', e => e.hidden));
+  await page.click('#lc-filter-open'); await page.waitForTimeout(200);
+  await page.screenshot({ path: 'filter.png' });
+  console.log(errors.length ? 'HATALAR: ' + errors.join('; ') : 'Hata yok');
+  await browser.close();
+})();
